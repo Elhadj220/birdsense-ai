@@ -10,7 +10,13 @@ class SpeciesSerializer(serializers.ModelSerializer):
 
 
 class ObservationSerializer(serializers.ModelSerializer):
-    species_name = serializers.CharField(source="species.common_name", read_only=True)
+    species_name = serializers.CharField(source="species.common_name", read_only=True, default=None)
+    latitude = serializers.FloatField(min_value=-90, max_value=90)
+    longitude = serializers.FloatField(min_value=-180, max_value=180)
+    individual_count = serializers.IntegerField(min_value=1, default=1)
+    confidence_score = serializers.FloatField(
+        min_value=0, max_value=1, required=False, allow_null=True
+    )
 
     class Meta:
         model = Observation

@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_client.dart';
@@ -40,8 +41,11 @@ class AuthController extends StateNotifier<AuthState> {
     try {
       await _repository.login(username: username, password: password);
       state = state.copyWith(isLoggedIn: true, isLoading: false);
-    } catch (_) {
-      state = state.copyWith(isLoading: false, error: 'Identifiants incorrects');
+    } on DioException catch (error) {
+      final message = error.response?.statusCode == 401
+          ? 'Identifiants incorrects'
+          : 'Serveur injoignable. Vérifiez votre connexion.';
+      state = state.copyWith(isLoading: false, error: message);
     }
   }
 

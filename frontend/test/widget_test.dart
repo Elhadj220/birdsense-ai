@@ -1,30 +1,51 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+import 'package:birdsense_ai/features/auth/data/auth_repository.dart';
+import 'package:birdsense_ai/features/auth/presentation/auth_providers.dart';
+import 'package:birdsense_ai/main.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:birdsense_ai/main.dart';
+class _FakeAuthRepository implements AuthRepository {
+  _FakeAuthRepository({required this.loggedIn});
+  bool loggedIn;
+
+  @override
+  Future<bool> get isLoggedIn async => loggedIn;
+
+  @override
+  Future<void> login({required String username, required String password}) async => loggedIn = true;
+
+  @override
+  Future<void> logout() async => loggedIn = false;
+
+  @override
+  Future<void> register({
+    required String username,
+    required String email,
+    required String password,
+  }) async {}
+}
+
+Future<void> _pumpApp(WidgetTester tester, {required bool loggedIn}) async {
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      authRepositoryProvider.overrideWithValue(_FakeAuthRepository(loggedIn: loggedIn)),
+    ],
+    child: const BirdSenseApp(),
+  ));
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
-
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
-
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  testWidgets('sans session, la connexion est demandée', (tester) async {
+    await _pumpApp(tester, loggedIn: false);
+    expect(find.text('Se connecter'), findsOneWidget);
+    await tester.tap(find.text('Se connecter'));
     await tester.pump();
+    expect(find.text('Requis'), findsNWidgets(2));
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  testWidgets('avec une session, la capture s\'affiche', (tester) async {
+    await _pumpApp(tester, loggedIn: true);
+    expect(find.text('Se connecter'), findsNothing);
   });
 }
