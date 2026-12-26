@@ -1,62 +1,71 @@
-# BirdSense AI — Jour 1 : squelette + authentification
+# BirdSense AI
 
-Développeur solo, périmètre 2 semaines. Inférence IA embarquée on-device
-(prévue jours 3-4) ; ce backend ne sert aucun modèle, il gère authentification,
-synchronisation et dashboard.
+Application mobile de recensement des oiseaux, conçue pour identifier les espèces directement sur le téléphone, même sans réseau. Client Flutter et API Django REST.
 
-## Backend (Django REST)
+![CI](https://github.com/Elhadj220/birdsense-ai/actions/workflows/build.yml/badge.svg)
+
+> **Prototype en cours.** L'authentification et l'API sont terminées. La reconnaissance d'espèces, la carte et le tableau de bord mobile ne sont pas encore développés.
+
+| Composant | État |
+|---|---|
+| API : comptes, observations, espèces, synthèse | Terminée et testée |
+| Mobile : connexion, session, navigation | Terminé |
+| Mobile : capture photo et audio, reconnaissance TFLite | À faire |
+| Mobile : carte des observations, tableau de bord, export CSV | À faire |
+
+## Architecture
+
+La reconnaissance est prévue sur l'appareil : le serveur ne fait tourner aucun modèle, il authentifie les utilisateurs et conserve leurs observations.
 
 ```
+frontend/lib/
+├── core/        Client HTTP, stockage sécurisé des jetons, navigation
+└── features/    auth, capture, map, dashboard
+backend/apps/
+├── accounts/      Utilisateurs et rôles, JWT
+└── observations/  Espèces et observations
+```
+
+Flutter utilise Riverpod pour l'état, GoRouter pour la navigation et Dio pour le réseau.
+
+## Lancer l'API
+
+```bash
 cd backend
-python -m venv venv && source venv/bin/activate
+docker compose up          # API et PostgreSQL, http://localhost:8000/api/docs/
+```
+
+Ou sans Docker, avec SQLite :
+
+```bash
+python -m venv venv
+source venv/bin/activate   # Windows : venv\Scripts\activate
 pip install -r requirements.txt
 cp .env.example .env
-docker compose up -d db          # ou une instance Postgres locale
 python manage.py migrate
-python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Vérifié dans ce dossier : `manage.py check` et `makemigrations` passent sans
-erreur (modèles User/Species/Observation valides). La connexion réelle à
-Postgres n'a pas pu être testée dans cet environnement (pas d'instance
-disponible ici) — à valider de ton côté au premier `migrate`.
+Tests : `python manage.py test apps`
 
-Endpoints principaux :
-- `POST /api/v1/auth/register/`
-- `POST /api/v1/auth/login/` (retourne access + refresh JWT)
-- `POST /api/v1/auth/refresh/`
-- `GET  /api/v1/auth/me/`
-- `GET/POST /api/v1/observations/`
-- `GET /api/v1/observations/summary/`
-- `GET /api/v1/species/`
-- Documentation : `/api/docs/` (Swagger via drf-spectacular)
+| Méthode | URL |
+|---|---|
+| POST | `/api/v1/auth/register/`, `/api/v1/auth/login/`, `/api/v1/auth/refresh/` |
+| GET | `/api/v1/auth/me/` |
+| GET, POST | `/api/v1/observations/` |
+| GET, PUT, PATCH, DELETE | `/api/v1/observations/{id}/` |
+| GET | `/api/v1/observations/summary/`, `/api/v1/species/` |
 
-## Frontend (Flutter)
+## Lancer l'application
 
-```
+```bash
 cd frontend
 flutter pub get
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000/api/v1
 ```
 
-Ce dépôt n'a pas pu être compilé dans cet environnement (pas de SDK Flutter
-disponible ici) — à vérifier avec `flutter analyze` de ton côté avant de
-continuer sur les jours suivants.
+`10.0.2.2` désigne l'ordinateur vu depuis l'émulateur Android. Les comptes se créent pour l'instant par l'API.
 
-Structure feature-first : `lib/features/{auth,capture,map,dashboard}`,
-état géré par Riverpod, navigation par GoRouter avec redirection automatique
-selon l'état de connexion.
+## Licence
 
-## Ce qui est fait (jour 1)
-
-- Authentification JWT bout en bout (register/login/refresh/me)
-- Modèle de données Species/Observation conforme à l'ERD du dossier de projet
-- Navigation Flutter à 3 onglets avec redirection si non connecté
-- Écrans capture/carte/dashboard en placeholder, prêts à être remplis
-
-## Prochaine étape (jours 3-4)
-
-Intégration TFLite dans `capture_screen.dart` : chargement des 3 modèles
-pré-entraînés (détection YOLO, classification d'espèce, classification audio)
-et affichage des bounding boxes sur l'image capturée.
+[MIT](LICENSE)

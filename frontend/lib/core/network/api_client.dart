@@ -18,11 +18,15 @@ class ApiClient {
           handler.next(options);
         },
         onError: (error, handler) async {
-          if (error.response?.statusCode == 401) {
+          final alreadyRetried = error.requestOptions.extra['retried'] == true;
+          if (error.response?.statusCode == 401 && !alreadyRetried) {
             final refreshed = await _tryRefresh();
             if (refreshed) {
-              final clonedRequest = await _retry(error.requestOptions);
-              return handler.resolve(clonedRequest);
+              try {
+                return handler.resolve(await _retry(error.requestOptions));
+              } on DioException catch (retryError) {
+                return handler.next(retryError);
+              }
             }
           }
           handler.next(error);
@@ -51,17 +55,23 @@ class ApiClient {
       );
       await SecureStorageService.instance.saveTokens(
         access: response.data['access'],
-        refresh: refresh,
+        // Le serveur renouvelle aussi le jeton de rafraîchissement.
+        refresh: response.data['refresh'] ?? refresh,
       );
       return true;
-    } catch (_) {
-      await SecureStorageService.instance.clear();
+    } on DioException catch (error) {
+      // Hors connexion, on garde la session : seul un refus du serveur la ferme.
+      if (error.response != null) await SecureStorageService.instance.clear();
       return false;
     }
   }
 
   Future<Response> _retry(RequestOptions requestOptions) async {
-    final options = Options(method: requestOptions.method, headers: requestOptions.headers);
+    final options = Options(
+      method: requestOptions.method,
+      headers: requestOptions.headers,
+      extra: {...requestOptions.extra, 'retried': true},
+    );
     return _dio.request(
       requestOptions.path,
       data: requestOptions.data,
